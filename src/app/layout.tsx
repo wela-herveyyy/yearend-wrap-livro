@@ -32,9 +32,10 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#100F0E",
+  themeColor: "#08070A",
   width: "device-width",
   initialScale: 1,
+  viewportFit: "cover",
 };
 
 export default function RootLayout({
@@ -47,7 +48,7 @@ export default function RootLayout({
       lang="en"
       className={`${instrumentSerif.variable} ${plusJakartaSans.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full bg-[#100F0E] text-[#F4EFE6] font-sans selection:bg-[#C9432B] selection:text-[#F4EFE6]">
+      <body className="min-h-full bg-[#08070A] text-[#F4EFE6] font-sans selection:bg-[#C9432B] selection:text-[#F4EFE6]">
         {children}
       </body>
     </html>

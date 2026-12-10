@@ -22,16 +22,39 @@ export async function GET(req: Request) {
     return new NextResponse("Invalid path", { status: 400 });
   }
 
+  const encodedPath = rawPath
+    .split("/")
+    .map((segment) => encodeURIComponent(segment))
+    .join("/");
+
+  const fetchHeaders = {
+    Cookie: `sid=${encodeURIComponent(sid)}`,
+    Accept: "image/*,*/*;q=0.8",
+  };
+
   try {
-    const upstream = await fetch(`${FRAPPE_SITE_URL}${rawPath}`, {
-      headers: {
-        Cookie: `sid=${encodeURIComponent(sid)}`,
-      },
+    let upstream = await fetch(`${FRAPPE_SITE_URL}${encodedPath}`, {
+      headers: fetchHeaders,
       cache: "no-store",
     });
 
+    if (!upstream.ok && rawPath.startsWith("/private/files/")) {
+      upstream = await fetch(
+        `${FRAPPE_SITE_URL}/api/method/frappe.core.doctype.file.file.download_file?file_url=${encodeURIComponent(rawPath)}`,
+        {
+          headers: fetchHeaders,
+          cache: "no-store",
+        }
+      );
+    }
+
     if (!upstream.ok) {
-      return new NextResponse("Not found", { status: 404 });
+      return new NextResponse("Not found", {
+        status: 404,
+        headers: {
+          "Cache-Control": "private, max-age=300",
+        },
+      });
     }
 
     const contentType =

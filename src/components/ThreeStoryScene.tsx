@@ -403,32 +403,67 @@ export function ThreeStoryScene({
       });
     };
 
-    if (kind === "intro" || kind === "summary") {
-      // Flowing Liquid Silk Shader + Floating Orbital Filament
-      if (kind === "intro") {
-        addEraBackdrop(
-          [0.14, 0.12, 0.28],
-          [0.85, 0.31, 0.22],
-          [0.98, 0.78, 0.45]
-        );
-      } else {
-        addEraBackdrop(archVec.main, [0.16, 0.18, 0.34], archVec.rim);
-      }
-      const arcGeo = track(new THREE.TorusGeometry(2.05, 0.015, 8, 72));
-      const arcMat = track(
-        new THREE.MeshBasicMaterial({
-          color: 0xf7f3ec,
+    if (kind === "intro") {
+      // I · Antiquity — Voronoi Mosaic Tesserae + Drifting Gold Dust
+      addEraBackdrop(
+        [0.14, 0.12, 0.28],
+        [0.85, 0.31, 0.22],
+        [0.98, 0.78, 0.45]
+      );
+      addStarDust(48, 0xfde68a, 0.45);
+    } else if (kind === "summary") {
+      // IV · Modern 3D — Liquid Silk Shader + Floating Iridescent Glass Shards
+      addEraBackdrop(archVec.main, [0.16, 0.18, 0.34], archVec.rim);
+      addStarDust(42, 0xf7f3ec, 0.42);
+
+      const shardGeo = track(new THREE.OctahedronGeometry(0.16, 0));
+      const shardTimeU = { value: 0 };
+      const shardMat = track(
+        new THREE.ShaderMaterial({
+          vertexShader: FRESNEL_VERTEX,
+          fragmentShader: FRESNEL_FRAGMENT,
           transparent: true,
-          opacity: 0.22,
+          uniforms: {
+            uTime: shardTimeU,
+            uMain: { value: new THREE.Vector3(...archVec.main) },
+            uRim: { value: new THREE.Vector3(...archVec.rim) },
+          },
         })
       );
-      const arc = new THREE.Mesh(arcGeo, arcMat);
-      arc.position.set(0.4, 0.2, -1.2);
-      root.add(arc);
-      addStarDust(42, 0xf7f3ec, 0.42);
+      const shards: {
+        mesh: THREE.Mesh;
+        bx: number;
+        by: number;
+        bz: number;
+        phase: number;
+        speed: number;
+      }[] = [];
+      for (let i = 0; i < 6; i++) {
+        const mesh = new THREE.Mesh(shardGeo, shardMat);
+        const bx = (Math.random() - 0.5) * 4.0;
+        const by = (Math.random() - 0.5) * 6.2;
+        const bz = -0.8 - i * 0.35;
+        mesh.position.set(bx, by, bz);
+        mesh.scale.set(0.85, 1.35, 0.85);
+        root.add(mesh);
+        shards.push({
+          mesh,
+          bx,
+          by,
+          bz,
+          phase: i * 1.15,
+          speed: 0.35 + (i % 3) * 0.15,
+        });
+      }
       updaters.push((t, dt) => {
-        arc.rotation.x = 0.7 + Math.sin(t * 0.5) * 0.25;
-        arc.rotation.y += dt * 0.28;
+        shardTimeU.value = t;
+        for (const s of shards) {
+          s.mesh.position.y = s.by + Math.sin(t * 0.8 + s.phase) * 0.32;
+          s.mesh.position.x = s.bx + Math.cos(t * 0.55 + s.phase) * 0.18;
+          s.mesh.position.z = s.bz;
+          s.mesh.rotation.x += dt * s.speed;
+          s.mesh.rotation.y += dt * (s.speed * 1.25);
+        }
       });
     } else if (kind === "tickets") {
       // Kinetic 3D Momentum Wave (144 Instanced Mosaic Stone Relief Bars)
@@ -478,65 +513,100 @@ export function ThreeStoryScene({
         inst.instanceMatrix.needsUpdate = true;
       });
     } else if (kind === "projects") {
-      // Orbital Blueprint Loom
+      // II · Paper — Floating Layered Blueprint & Origami Sheets
       addEraBackdrop(
         [0.06, 0.12, 0.24],
         [0.16, 0.38, 0.64],
         [0.56, 0.82, 0.98]
       );
-      const rings: THREE.Mesh[] = [];
-      for (let i = 0; i < 5; i++) {
-        const geo = track(new THREE.TorusGeometry(1.1 + i * 0.42, 0.016, 8, 64));
+      const sheetGeo = track(new THREE.PlaneGeometry(1.6, 2.2));
+      const sheetColors = [0x3b82f6, 0x64748b, 0xf7f3ec, 0x7dd3fc];
+      const sheets: {
+        mesh: THREE.Mesh;
+        baseRx: number;
+        baseRy: number;
+        baseRz: number;
+        by: number;
+        phase: number;
+      }[] = [];
+      for (let i = 0; i < 7; i++) {
         const mat = track(
-          new THREE.MeshBasicMaterial({
-            color: i % 2 === 0 ? 0x7dd3fc : 0xf7f3ec,
+          new THREE.MeshStandardMaterial({
+            color: sheetColors[i % sheetColors.length],
+            side: THREE.DoubleSide,
             transparent: true,
-            opacity: 0.32 - i * 0.03,
+            opacity: 0.14,
+            roughness: 0.9,
+            metalness: 0.05,
           })
         );
-        const mesh = new THREE.Mesh(geo, mat);
-        mesh.position.set(0, 0.4, -1.2 - i * 0.35);
+        const mesh = new THREE.Mesh(sheetGeo, mat);
+        const by = (i - 3) * 0.95;
+        const baseRx = -0.35 + (i % 3) * 0.22;
+        const baseRy = ((i % 2 === 0 ? 1 : -1) * (0.28 + i * 0.08));
+        const baseRz = (i - 3) * 0.16;
+        mesh.position.set(
+          (i % 2 === 0 ? -0.9 : 0.95) + Math.sin(i) * 0.35,
+          by,
+          -1.4 - i * 0.3
+        );
+        mesh.rotation.set(baseRx, baseRy, baseRz);
         root.add(mesh);
-        rings.push(mesh);
+        sheets.push({ mesh, baseRx, baseRy, baseRz, by, phase: i * 0.95 });
       }
-      addStarDust(34, 0xbae6fd, 0.38);
-      updaters.push((t, dt) => {
-        rings.forEach((r, i) => {
-          r.rotation.x = Math.sin(t * 0.5 + i * 0.7) * 0.8;
-          r.rotation.y += dt * (i % 2 === 0 ? 0.35 : -0.28);
-        });
+      addStarDust(28, 0xbae6fd, 0.3);
+      updaters.push((t) => {
+        for (const sh of sheets) {
+          sh.mesh.position.y = sh.by + Math.sin(t * 0.55 + sh.phase) * 0.22;
+          sh.mesh.rotation.x = sh.baseRx + Math.sin(t * 0.4 + sh.phase) * 0.09;
+          sh.mesh.rotation.y = sh.baseRy + Math.cos(t * 0.35 + sh.phase) * 0.12;
+          sh.mesh.rotation.z = sh.baseRz + Math.sin(t * 0.3 + sh.phase) * 0.06;
+        }
       });
     } else if (kind === "comments") {
-      // Acoustic Ripple Field
+      // II · Paper — Floating Parchment & Ink-Wash Paper Strips
       addEraBackdrop(
         [0.14, 0.08, 0.18],
         [0.44, 0.18, 0.42],
         [0.92, 0.56, 0.68]
       );
-      const ripples: { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial; phase: number }[] =
-        [];
-      const ringGeo = track(new THREE.RingGeometry(0.95, 1.0, 48));
-      for (let i = 0; i < 6; i++) {
+      const stripGeo = track(new THREE.PlaneGeometry(0.28, 2.6));
+      const strips: {
+        mesh: THREE.Mesh;
+        bx: number;
+        speed: number;
+        phase: number;
+        baseRz: number;
+      }[] = [];
+      for (let i = 0; i < 8; i++) {
         const mat = track(
           new THREE.MeshBasicMaterial({
-            color: 0xf4c2d7,
+            color: i % 2 === 0 ? 0xf4c2d7 : 0xf7f3ec,
             side: THREE.DoubleSide,
             transparent: true,
-            opacity: 0.35,
+            opacity: 0.12 + (i % 4) * 0.025,
           })
         );
-        const mesh = new THREE.Mesh(ringGeo, mat);
-        mesh.position.set(0.6, 0.8, -1.0);
-        mesh.rotation.x = 0.5;
+        const mesh = new THREE.Mesh(stripGeo, mat);
+        const bx = -2.0 + i * 0.58 + (Math.random() - 0.5) * 0.25;
+        const baseRz = (Math.random() - 0.5) * 0.38;
+        mesh.position.set(bx, (Math.random() - 0.5) * 8.0, -1.0 - (i % 4) * 0.45);
+        mesh.rotation.set((Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.4, baseRz);
         root.add(mesh);
-        ripples.push({ mesh, mat, phase: i / 6 });
+        strips.push({
+          mesh,
+          bx,
+          speed: 0.24 + (i % 3) * 0.09,
+          phase: i * 0.9,
+          baseRz,
+        });
       }
-      updaters.push((t) => {
-        for (const rp of ripples) {
-          const prog = (t * 0.28 + rp.phase) % 1;
-          const s = 0.25 + prog * 3.1;
-          rp.mesh.scale.set(s, s, 1);
-          rp.mat.opacity = (1 - prog) * 0.36;
+      updaters.push((t, dt) => {
+        for (const st of strips) {
+          st.mesh.position.y += dt * st.speed;
+          st.mesh.position.x = st.bx + Math.sin(t * 0.55 + st.phase) * 0.24;
+          st.mesh.rotation.z = st.baseRz + Math.sin(t * 0.45 + st.phase) * 0.08;
+          if (st.mesh.position.y > 5.2) st.mesh.position.y = -5.2;
         }
       });
     } else if (kind === "people") {
@@ -656,52 +726,87 @@ export function ThreeStoryScene({
         knot.rotation.y += dt * 0.42;
       });
     } else if (kind === "attendance") {
-      // Solar Eclipse & Orbital Time Arcs
+      // III · Pixel — Voxel Sun-Core & Floating Pixel Cubes
       addEraBackdrop(
         [0.14, 0.1, 0.05],
         [0.45, 0.3, 0.14],
         [0.98, 0.8, 0.44]
       );
-      const sunGeo = track(new THREE.SphereGeometry(0.92, 32, 32));
-      const sunMat = track(
-        new THREE.MeshBasicMaterial({
-          color: 0x0b0907,
+      const sunCoreGeo = track(new THREE.BoxGeometry(0.95, 0.95, 0.95));
+      const sunCoreMat = track(
+        new THREE.MeshStandardMaterial({
+          color: 0x16110b,
+          emissive: 0x6b4518,
+          emissiveIntensity: 0.55,
+          roughness: 0.35,
+          metalness: 0.4,
+          flatShading: true,
         })
       );
-      const eclipse = new THREE.Mesh(sunGeo, sunMat);
-      eclipse.position.set(0.85, 1.35, -1.6);
-      root.add(eclipse);
+      const sunCore = new THREE.Mesh(sunCoreGeo, sunCoreMat);
+      sunCore.position.set(0.85, 1.35, -1.6);
+      sunCore.rotation.set(0.55, 0.65, 0.3);
+      root.add(sunCore);
 
-      const haloGeo = track(new THREE.RingGeometry(0.94, 1.06, 64));
-      const haloMat = track(
-        new THREE.MeshBasicMaterial({
+      const cubeGeo = track(new THREE.BoxGeometry(0.14, 0.14, 0.14));
+      const cubeMatGold = track(
+        new THREE.MeshStandardMaterial({
           color: 0xf5b963,
-          side: THREE.DoubleSide,
+          emissive: 0x7c4a12,
+          emissiveIntensity: 0.6,
+          roughness: 0.3,
+          flatShading: true,
           transparent: true,
-          opacity: 0.65,
+          opacity: 0.88,
         })
       );
-      const halo = new THREE.Mesh(haloGeo, haloMat);
-      halo.position.copy(eclipse.position);
-      root.add(halo);
-
-      const orbitGeo = track(new THREE.TorusGeometry(1.65, 0.015, 8, 64));
-      const orbitMat = track(
-        new THREE.MeshBasicMaterial({
-          color: 0xf7e3b5,
+      const cubeMatCream = track(
+        new THREE.MeshStandardMaterial({
+          color: 0xfde68a,
+          emissive: 0x6e5519,
+          emissiveIntensity: 0.45,
+          roughness: 0.35,
+          flatShading: true,
           transparent: true,
-          opacity: 0.35,
+          opacity: 0.82,
         })
       );
-      const orbit = new THREE.Mesh(orbitGeo, orbitMat);
-      orbit.position.copy(eclipse.position);
-      root.add(orbit);
+      const cubes: {
+        mesh: THREE.Mesh;
+        radius: number;
+        speed: number;
+        phase: number;
+        yAmp: number;
+      }[] = [];
+      for (let i = 0; i < 10; i++) {
+        const mesh = new THREE.Mesh(
+          cubeGeo,
+          i % 2 === 0 ? cubeMatGold : cubeMatCream
+        );
+        root.add(mesh);
+        cubes.push({
+          mesh,
+          radius: 1.05 + (i % 4) * 0.28,
+          speed: 0.35 + (i % 3) * 0.14,
+          phase: (i / 10) * Math.PI * 2,
+          yAmp: 0.45 + (i % 3) * 0.25,
+        });
+      }
 
-      addStarDust(30, 0xfde68a, 0.35);
+      addStarDust(28, 0xfde68a, 0.35);
       updaters.push((t, dt) => {
-        orbit.rotation.x = 0.8 + Math.sin(t * 0.5) * 0.25;
-        orbit.rotation.y += dt * 0.45;
-        halo.scale.setScalar(1 + Math.sin(t * 1.4) * 0.03);
+        sunCore.rotation.y += dt * 0.3;
+        sunCore.rotation.x += dt * 0.18;
+        for (const c of cubes) {
+          const ang = t * c.speed + c.phase;
+          c.mesh.position.set(
+            sunCore.position.x + Math.cos(ang) * c.radius,
+            sunCore.position.y + Math.sin(ang * 1.3) * c.yAmp,
+            sunCore.position.z + Math.sin(ang) * (c.radius * 0.7)
+          );
+          c.mesh.rotation.x += dt * 0.9;
+          c.mesh.rotation.y += dt * 0.7;
+        }
       });
     } else if (kind === "compare") {
       // Double-Helix Time Stream (2025 -> 2026)
@@ -796,7 +901,7 @@ export function ThreeStoryScene({
         }
       });
     } else if (kind === "archetype") {
-      // Iridescent GLSL Dispersion Prism + Counter-Rotating Halo Rings
+      // IV · Modern 3D — Iridescent Dispersion Prism + Orbiting Crystal Shards
       addEraBackdrop(
         archVec.main.map((v) => v * 0.25) as [number, number, number],
         archVec.main,
@@ -821,19 +926,26 @@ export function ThreeStoryScene({
       prism.scale.set(0.9, 1.28, 0.9);
       root.add(prism);
 
-      const ringGeo1 = track(new THREE.TorusGeometry(1.55, 0.014, 8, 64));
-      const ringMat = track(
-        new THREE.MeshBasicMaterial({
-          color: 0xf7f3ec,
-          transparent: true,
-          opacity: 0.4,
-        })
-      );
-      const halo1 = new THREE.Mesh(ringGeo1, ringMat);
-      const halo2 = new THREE.Mesh(ringGeo1, ringMat);
-      halo1.position.copy(prism.position);
-      halo2.position.copy(prism.position);
-      root.add(halo1, halo2);
+      const shardGeo = track(new THREE.OctahedronGeometry(0.14, 0));
+      const shards: {
+        mesh: THREE.Mesh;
+        radius: number;
+        speed: number;
+        phase: number;
+        incline: number;
+      }[] = [];
+      for (let i = 0; i < 8; i++) {
+        const mesh = new THREE.Mesh(shardGeo, gemMat);
+        mesh.scale.set(0.8, 1.4, 0.8);
+        root.add(mesh);
+        shards.push({
+          mesh,
+          radius: 1.5 + (i % 3) * 0.28,
+          speed: 0.42 + (i % 4) * 0.11,
+          phase: (i / 8) * Math.PI * 2,
+          incline: -0.65 + (i % 5) * 0.34,
+        });
+      }
 
       addStarDust(38, 0xf7f3ec, 0.45);
       updaters.push((t, dt) => {
@@ -842,13 +954,19 @@ export function ThreeStoryScene({
         prism.rotation.x = Math.sin(t * 0.7) * 0.16;
         prism.position.y = 1.15 + Math.sin(t * 1.4) * 0.08;
 
-        halo1.position.y = prism.position.y;
-        halo1.rotation.x = 1.1 + Math.sin(t * 0.5) * 0.25;
-        halo1.rotation.y += dt * 0.35;
-
-        halo2.position.y = prism.position.y;
-        halo2.rotation.y = 0.7;
-        halo2.rotation.z -= dt * 0.3;
+        for (const s of shards) {
+          const ang = t * s.speed + s.phase;
+          const ox = Math.cos(ang) * s.radius;
+          const oz = Math.sin(ang) * s.radius;
+          const oy = Math.sin(ang + s.phase) * s.incline + Math.sin(t * 1.2 + s.phase) * 0.18;
+          s.mesh.position.set(
+            prism.position.x + ox,
+            prism.position.y + oy,
+            prism.position.z + oz
+          );
+          s.mesh.rotation.y += dt * 1.1;
+          s.mesh.rotation.x += dt * 0.75;
+        }
       });
     }
 

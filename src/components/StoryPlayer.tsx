@@ -289,9 +289,9 @@ export function StoryPlayer({ report, onExit, onRefresh }: StoryPlayerProps) {
   };
 
   return (
-    <main className="relative flex min-h-dvh w-full items-center justify-center bg-[#08070A] p-0 sm:p-6">
+    <main className="story-viewport relative flex items-center justify-center bg-[#08070A] p-0 sm:p-6">
       <div
-        className="relative flex h-dvh w-full max-w-[430px] flex-col overflow-hidden bg-[#08070A] text-[#F7F3EC] select-none sm:h-[min(860px,92dvh)] sm:rounded-2xl sm:border sm:border-white/15"
+        className="story-frame relative flex max-w-[430px] flex-col overflow-hidden bg-[#08070A] text-[#F7F3EC] select-none sm:rounded-2xl sm:border sm:border-white/15"
         onPointerDown={handlePointerDown}
         onPointerUp={handlePointerUp}
         onPointerCancel={() => {
@@ -334,13 +334,13 @@ export function StoryPlayer({ report, onExit, onRefresh }: StoryPlayerProps) {
             })}
           </div>
 
-          <div className="flex items-center justify-between text-xs">
-            <span className="font-mono text-[11px] text-white/65">
-              Livro {report.year} · {eraMeta.label}
+          <div className="flex items-center justify-between gap-2 text-[11px]">
+            <span className="min-w-0 truncate whitespace-nowrap font-mono text-[11px] text-white/65">
+              {report.year} · {eraMeta.label}
               {report.isDemo ? " · demo" : ""}
             </span>
 
-            <div className="flex items-center gap-3">
+            <div className="flex shrink-0 items-center gap-2 whitespace-nowrap">
               <button
                 type="button"
                 onClick={(e) => {
@@ -356,9 +356,9 @@ export function StoryPlayer({ report, onExit, onRefresh }: StoryPlayerProps) {
                     setMusicOn((m) => !m);
                   }
                 }}
-                className="text-xs text-white/65 transition-colors hover:text-white"
+                className="text-[11px] text-white/65 transition-colors hover:text-white"
               >
-                {musicOn ? "Music on" : "Music off"}
+                {musicOn ? "Music" : "Muted"}
               </button>
               <button
                 type="button"
@@ -366,7 +366,7 @@ export function StoryPlayer({ report, onExit, onRefresh }: StoryPlayerProps) {
                   e.stopPropagation();
                   setUserPaused((p) => !p);
                 }}
-                className="text-xs text-white/65 transition-colors hover:text-white"
+                className="text-[11px] text-white/65 transition-colors hover:text-white"
               >
                 {userPaused ? "Play" : "Pause"}
               </button>
@@ -376,7 +376,7 @@ export function StoryPlayer({ report, onExit, onRefresh }: StoryPlayerProps) {
                   e.stopPropagation();
                   transitionTo(0);
                 }}
-                className="text-xs text-white/65 transition-colors hover:text-white"
+                className="text-[11px] text-white/65 transition-colors hover:text-white"
               >
                 Replay
               </button>
@@ -387,7 +387,7 @@ export function StoryPlayer({ report, onExit, onRefresh }: StoryPlayerProps) {
                     e.stopPropagation();
                     onRefresh();
                   }}
-                  className="text-xs text-white/65 transition-colors hover:text-white"
+                  className="text-[11px] text-white/65 transition-colors hover:text-white"
                 >
                   Refresh
                 </button>
@@ -398,7 +398,7 @@ export function StoryPlayer({ report, onExit, onRefresh }: StoryPlayerProps) {
                   e.stopPropagation();
                   onExit();
                 }}
-                className="text-xs text-white/65 transition-colors hover:text-white"
+                className="text-[11px] text-white/65 transition-colors hover:text-white"
               >
                 {report.isDemo ? "Exit" : "Sign out"}
               </button>

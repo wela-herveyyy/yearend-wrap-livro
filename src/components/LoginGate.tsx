@@ -95,8 +95,8 @@ export function LoginGate({
   };
 
   return (
-    <main className="relative flex min-h-dvh w-full items-center justify-center bg-[#08070A] p-0 sm:p-6">
-      <div className="relative flex h-dvh w-full max-w-[430px] flex-col justify-between overflow-hidden bg-[#08070A] text-[#F7F3EC] sm:h-[min(860px,92dvh)] sm:rounded-2xl sm:border sm:border-white/15">
+    <main className="story-viewport relative flex items-center justify-center bg-[#08070A] p-0 sm:p-6">
+      <div className="story-frame relative flex max-w-[430px] flex-col justify-between overflow-hidden bg-[#08070A] text-[#F7F3EC] sm:rounded-2xl sm:border sm:border-white/15">
         <ThreeStoryScene kind="intro" />
         <PixelBackdrop kind="intro" />
 

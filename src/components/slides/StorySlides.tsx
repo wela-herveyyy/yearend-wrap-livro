@@ -20,6 +20,8 @@ function initialsFor(name: string): string {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
+const failedAvatarUrls = new Set<string>();
+
 function AvatarCircle({
   src,
   name,
@@ -29,9 +31,11 @@ function AvatarCircle({
   name: string;
   size?: number;
 }) {
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState(() =>
+    src ? failedAvatarUrls.has(src) : false
+  );
 
-  if (src && !failed) {
+  if (src && !failed && !failedAvatarUrls.has(src)) {
     return (
       // eslint-disable-next-line @next/next/no-img-element
       <img
@@ -39,7 +43,10 @@ function AvatarCircle({
         alt={name}
         width={size}
         height={size}
-        onError={() => setFailed(true)}
+        onError={() => {
+          if (src) failedAvatarUrls.add(src);
+          setFailed(true);
+        }}
         style={{ width: size, height: size }}
         className="shrink-0 rounded-full border border-white/25 object-cover"
       />
