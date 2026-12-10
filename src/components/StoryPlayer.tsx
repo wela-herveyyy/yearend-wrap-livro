@@ -289,9 +289,9 @@ export function StoryPlayer({ report, onExit, onRefresh }: StoryPlayerProps) {
   };
 
   return (
-    <main className="story-viewport relative flex items-center justify-center bg-[#08070A] p-0 sm:p-6">
+    <main className="story-viewport relative flex items-center justify-center bg-[#08070A] p-0 md:p-2">
       <div
-        className="story-frame relative flex max-w-[430px] flex-col overflow-hidden bg-[#08070A] text-[#F7F3EC] select-none sm:rounded-2xl sm:border sm:border-white/15"
+        className="story-frame relative flex flex-col overflow-hidden bg-[#08070A] text-[#F7F3EC] select-none md:rounded-2xl md:border md:border-white/15"
         onPointerDown={handlePointerDown}
         onPointerUp={handlePointerUp}
         onPointerCancel={() => {
@@ -301,7 +301,7 @@ export function StoryPlayer({ report, onExit, onRefresh }: StoryPlayerProps) {
         onPointerMove={handlePointerMove}
       >
         {/* Top Progress Bar & Controls */}
-        <div className="pointer-events-auto relative z-30 flex flex-col gap-2.5 px-6 pt-4">
+        <div className="story-safe-top pointer-events-auto relative z-30 flex flex-col gap-2.5 px-6">
           <div
             className="flex gap-1"
             role="progressbar"
@@ -442,7 +442,7 @@ export function StoryPlayer({ report, onExit, onRefresh }: StoryPlayerProps) {
             className="pointer-events-none absolute inset-0 z-10 bg-gradient-to-b from-[#08070A]/65 via-transparent to-[#08070A]/85"
           />
 
-          <div className="relative z-20 h-full w-full">
+          <div className="story-safe-insets relative z-20 h-full w-full">
             {currentKind === "intro" && <IntroSlide {...slideProps} />}
             {currentKind === "tickets" && <TicketsSlide {...slideProps} />}
             {currentKind === "projects" && <ProjectsSlide {...slideProps} />}

@@ -95,8 +95,8 @@ export function LoginGate({
   };
 
   return (
-    <main className="story-viewport relative flex items-center justify-center bg-[#08070A] p-0 sm:p-6">
-      <div className="story-frame relative flex max-w-[430px] flex-col justify-between overflow-hidden bg-[#08070A] text-[#F7F3EC] sm:rounded-2xl sm:border sm:border-white/15">
+    <main className="story-viewport relative flex items-center justify-center bg-[#08070A] p-0 md:p-2">
+      <div className="story-frame relative flex flex-col justify-between overflow-hidden bg-[#08070A] text-[#F7F3EC] md:rounded-2xl md:border md:border-white/15">
         <ThreeStoryScene kind="intro" />
         <PixelBackdrop kind="intro" />
 
@@ -109,7 +109,8 @@ export function LoginGate({
           className="pointer-events-none absolute inset-0 z-10 bg-gradient-to-b from-[#08070A]/60 via-transparent to-[#08070A]/85"
         />
 
-        <div className="relative z-20 flex h-full flex-col justify-between px-6 py-7">
+        <div className="story-safe-insets relative z-20 h-full w-full">
+          <div className="flex h-full flex-col justify-between px-6 py-7">
           <header className="flex flex-col gap-4">
             <div className="flex items-center justify-between border-b border-white/15 pb-3">
               <span className="font-mono text-xs text-white/70">
@@ -315,6 +316,7 @@ export function LoginGate({
             <span>{year - 1} → {year}</span>
             <span>GLSL · Three.js · Codixel</span>
           </footer>
+          </div>
         </div>
       </div>
     </main>
