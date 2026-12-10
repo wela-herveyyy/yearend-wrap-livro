@@ -1,0 +1,54 @@
+import { cookies } from "next/headers";
+import { NextResponse } from "next/server";
+import { FRAPPE_SITE_URL, SESSION_COOKIE_NAME } from "@/lib/frappe";
+
+export async function GET(req: Request) {
+  const cookieStore = await cookies();
+  const sid = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+
+  if (!sid) {
+    return new NextResponse("Unauthorized", { status: 401 });
+  }
+
+  const url = new URL(req.url);
+  const rawPath = url.searchParams.get("path")?.trim() || "";
+
+  // Restrict to safe Frappe file paths only
+  if (
+    (!rawPath.startsWith("/files/") && !rawPath.startsWith("/private/files/")) ||
+    rawPath.includes("..") ||
+    rawPath.includes("://")
+  ) {
+    return new NextResponse("Invalid path", { status: 400 });
+  }
+
+  try {
+    const upstream = await fetch(`${FRAPPE_SITE_URL}${rawPath}`, {
+      headers: {
+        Cookie: `sid=${encodeURIComponent(sid)}`,
+      },
+      cache: "no-store",
+    });
+
+    if (!upstream.ok) {
+      return new NextResponse("Not found", { status: 404 });
+    }
+
+    const contentType =
+      upstream.headers.get("content-type") || "image/jpeg";
+    if (!contentType.startsWith("image/")) {
+      return new NextResponse("Unsupported media", { status: 415 });
+    }
+
+    const bytes = await upstream.arrayBuffer();
+    return new NextResponse(bytes, {
+      status: 200,
+      headers: {
+        "Content-Type": contentType,
+        "Cache-Control": "private, max-age=3600",
+      },
+    });
+  } catch {
+    return new NextResponse("Error fetching avatar", { status: 502 });
+  }
+}
