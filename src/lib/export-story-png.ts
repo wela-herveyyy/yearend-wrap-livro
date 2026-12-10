@@ -1,7 +1,42 @@
-import type { WrappedReport } from "@/lib/wrapped-types";
+import type { ArchetypeId, WrappedReport } from "@/lib/wrapped-types";
 
 const IG_W = 1080;
 const IG_H = 1920;
+
+const ARCHETYPE_PALETTE: Record<
+  ArchetypeId,
+  { deep: string; mid: string; glow: string; rim: string }
+> = {
+  "ruby-slayer": {
+    deep: "#3B1114",
+    mid: "#8A2B26",
+    glow: "#EE7A5E",
+    rim: "#FBBF98",
+  },
+  "emerald-shipper": {
+    deep: "#0F3126",
+    mid: "#1E6F52",
+    glow: "#46B88D",
+    rim: "#A7F3D0",
+  },
+  "sapphire-owl": {
+    deep: "#122446",
+    mid: "#26539A",
+    glow: "#589BF0",
+    rim: "#BAE6FD",
+  },
+  "gold-legend": {
+    deep: "#38250B",
+    mid: "#8C5916",
+    glow: "#E6A23C",
+    rim: "#FDE68A",
+  },
+};
+
+function tileHash(col: number, row: number): number {
+  const n = Math.sin(col * 127.1 + row * 311.7) * 43758.5453123;
+  return n - Math.floor(n);
+}
 
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -41,51 +76,65 @@ export async function renderStoryPngBlob(report: WrappedReport): Promise<Blob> {
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Canvas 2D unavailable");
 
-  // 1. Deep obsidian base + flowing generative abstract silk waves
+  // 1. Deep obsidian base + Abstract Pixelated Mosaic Poster Backdrop
   ctx.fillStyle = "#08070A";
   ctx.fillRect(0, 0, IG_W, IG_H);
 
-  const glow1 = ctx.createRadialGradient(820, 420, 60, 820, 420, 760);
-  glow1.addColorStop(0, "rgba(238, 122, 94, 0.36)");
-  glow1.addColorStop(0.5, "rgba(120, 52, 82, 0.16)");
-  glow1.addColorStop(1, "rgba(8, 7, 10, 0)");
-  ctx.fillStyle = glow1;
-  ctx.fillRect(0, 0, IG_W, IG_H);
+  const palette = ARCHETYPE_PALETTE[report.archetype.id];
+  const stride = 36;
+  const tileSize = 32;
+  const cols = Math.ceil(IG_W / stride);
+  const rows = Math.ceil(IG_H / stride);
 
-  const glow2 = ctx.createRadialGradient(240, 1460, 40, 240, 1460, 720);
-  glow2.addColorStop(0, "rgba(74, 118, 184, 0.3)");
-  glow2.addColorStop(0.6, "rgba(44, 72, 118, 0.12)");
-  glow2.addColorStop(1, "rgba(8, 7, 10, 0)");
-  ctx.fillStyle = glow2;
-  ctx.fillRect(0, 0, IG_W, IG_H);
+  for (let row = 0; row < rows; row++) {
+    for (let col = 0; col < cols; col++) {
+      const nx = col / cols - 0.5;
+      const ny = row / rows - 0.5;
+      const waveA = 0.5 + 0.5 * Math.sin(nx * 4.4 + Math.sin(ny * 3.8) * 1.4);
+      const waveB = 0.5 + 0.5 * Math.cos(ny * 5.2 - nx * 2.6);
+      const h = tileHash(col, row);
+      const field = waveA * 0.55 + waveB * 0.3 + h * 0.15;
 
-  // Flowing abstract bezier silk ribbons
-  const drawRibbon = (
-    yBase: number,
-    amp: number,
-    color: string,
-    lineWidth: number
-  ) => {
-    ctx.strokeStyle = color;
-    ctx.lineWidth = lineWidth;
-    for (let i = 0; i < 6; i++) {
-      ctx.beginPath();
-      const offset = i * 26;
-      ctx.moveTo(-40, yBase + offset);
-      ctx.bezierCurveTo(
-        340,
-        yBase - amp + offset,
-        720,
-        yBase + amp + offset,
-        IG_W + 40,
-        yBase - amp * 0.4 + offset
-      );
-      ctx.stroke();
+      let fill = "#110F16";
+      let isBright = false;
+      if (h > 0.91 && field > 0.58) {
+        fill = palette.rim;
+        isBright = true;
+      } else if (field > 0.72) {
+        fill = palette.glow;
+        isBright = true;
+      } else if (field > 0.5) {
+        fill = palette.mid;
+      } else if (field > 0.28) {
+        fill = palette.deep;
+      }
+
+      const tx = col * stride + 2;
+      const ty = row * stride + 2;
+      ctx.fillStyle = fill;
+      ctx.fillRect(tx, ty, tileSize, tileSize);
+
+      if (isBright) {
+        ctx.fillStyle = "rgba(255, 255, 255, 0.24)";
+        ctx.fillRect(tx, ty, tileSize, 4);
+      }
     }
-  };
+  }
 
-  drawRibbon(540, 260, "rgba(238, 122, 94, 0.14)", 2);
-  drawRibbon(1280, 220, "rgba(140, 200, 255, 0.12)", 2);
+  // Soft center scrim so header, gem, and stats ledger stay crisp
+  const scrim = ctx.createRadialGradient(
+    IG_W / 2,
+    IG_H * 0.48,
+    140,
+    IG_W / 2,
+    IG_H * 0.48,
+    980
+  );
+  scrim.addColorStop(0, "rgba(8, 7, 10, 0.78)");
+  scrim.addColorStop(0.65, "rgba(8, 7, 10, 0.68)");
+  scrim.addColorStop(1, "rgba(8, 7, 10, 0.88)");
+  ctx.fillStyle = scrim;
+  ctx.fillRect(0, 0, IG_W, IG_H);
 
   // 2. Subtle hairline frame
   ctx.strokeStyle = "rgba(247, 243, 236, 0.15)";
@@ -169,11 +218,29 @@ export async function renderStoryPngBlob(report: WrappedReport): Promise<Blob> {
   const boxH = 560;
 
   drawRoundedRect(ctx, boxX, boxY, boxW, boxH, 28);
-  ctx.fillStyle = "rgba(14, 12, 18, 0.72)";
+  ctx.fillStyle = "rgba(8, 7, 10, 0.84)";
   ctx.fill();
-  ctx.strokeStyle = "rgba(247, 243, 236, 0.16)";
+  ctx.strokeStyle = "rgba(247, 243, 236, 0.18)";
   ctx.lineWidth = 2;
   ctx.stroke();
+
+  // Pixelated mosaic swatch bar across top edge of the main card
+  const stripColors = [
+    palette.deep,
+    palette.mid,
+    palette.glow,
+    palette.rim,
+    palette.mid,
+    palette.deep,
+    palette.glow,
+    "#F7F3EC",
+  ];
+  const swatchGap = 4;
+  const swatchW = (boxW - 48 - swatchGap * 7) / 8;
+  stripColors.forEach((hex, idx) => {
+    ctx.fillStyle = hex;
+    ctx.fillRect(boxX + 24 + idx * (swatchW + swatchGap), boxY + 14, swatchW, 10);
+  });
 
   cards.forEach((c, idx) => {
     const col = idx % 2;

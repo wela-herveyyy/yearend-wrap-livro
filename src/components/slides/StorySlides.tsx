@@ -1146,6 +1146,14 @@ export function SummarySlide({
   };
 
   const cmp = report.comparison;
+  const mosaicStrip =
+    report.archetype.id === "ruby-slayer"
+      ? ["#6E1D1B", "#B83B35", "#EE7A5E", "#FBBF98", "#B83B35", "#6E1D1B", "#EE7A5E", "#F7F3EC"]
+      : report.archetype.id === "sapphire-owl"
+        ? ["#1D3F72", "#3B7AD6", "#7DD3FC", "#BAE6FD", "#3B7AD6", "#1D3F72", "#7DD3FC", "#F7F3EC"]
+        : report.archetype.id === "gold-legend"
+          ? ["#784D12", "#C98521", "#F5B963", "#FDE68A", "#C98521", "#784D12", "#F5B963", "#F7F3EC"]
+          : ["#154D3A", "#2C8C68", "#5EC99F", "#A7F3D0", "#2C8C68", "#154D3A", "#5EC99F", "#F7F3EC"];
 
   return (
     <div className="flex h-full flex-col justify-between px-6 pb-8 pt-16">
@@ -1156,7 +1164,7 @@ export function SummarySlide({
           label={`Livro ${report.year}`}
         />
 
-        <div className="mt-5 flex items-center justify-between gap-3">
+        <div className="mt-4 flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
             <AvatarCircle
               src={report.avatarUrl}
@@ -1180,69 +1188,93 @@ export function SummarySlide({
         </div>
       </div>
 
-      <div className="story-rise my-auto rounded-2xl border border-white/15 bg-black/45 p-5 backdrop-blur-md">
-        <div className="grid grid-cols-2 gap-x-6 gap-y-5">
-          <div>
-            <p className="text-[11px] text-white/60">Tickets</p>
-            <p className="mt-0.5 font-mono text-3xl text-[#F7F3EC] tabular">
-              {report.tickets.totalTickets}
-            </p>
-            {cmp?.hasPreviousData && (
-              <DeltaTag delta={cmp.ticketsDelta} prevYear={cmp.previousYear} />
-            )}
-          </div>
-          <div>
-            <p className="text-[11px] text-white/60">Completed</p>
-            <p className="mt-0.5 font-mono text-3xl text-[#F7F3EC] tabular">
-              {report.tickets.completedCount}
-            </p>
-            {cmp?.hasPreviousData && (
-              <DeltaTag
-                delta={cmp.completedDelta}
-                prevYear={cmp.previousYear}
-              />
-            )}
-          </div>
-          <div>
-            <p className="text-[11px] text-white/60">Sprint points</p>
-            <p className="mt-0.5 font-mono text-3xl text-[#F7F3EC] tabular">
-              {report.tickets.totalSprintPoints}
-            </p>
-            {cmp?.hasPreviousData && (
-              <DeltaTag
-                delta={cmp.sprintPointsDelta}
-                prevYear={cmp.previousYear}
-              />
-            )}
-          </div>
-          <div>
-            <p className="text-[11px] text-white/60">Grind hours</p>
-            <p className="mt-0.5 font-mono text-3xl text-[#F7F3EC] tabular">
-              {report.attendance?.totalWorkingHours ?? 0}h
-            </p>
-            {cmp?.hasPreviousData && cmp.grindHoursPrev > 0 && (
-              <DeltaTag
-                delta={cmp.grindHoursDelta}
-                prevYear={cmp.previousYear}
-                suffix="h"
-              />
-            )}
-          </div>
+      <div className="story-rise my-auto overflow-hidden rounded-2xl border border-white/20 bg-[#08070A]/78 shadow-2xl backdrop-blur-xl">
+        {/* Pixelated mosaic swatch bar */}
+        <div className="grid h-2 w-full grid-cols-8 gap-0.5 bg-[#08070A] p-0.5" aria-hidden="true">
+          {mosaicStrip.map((hex, i) => (
+            <span key={i} className="block h-full w-full" style={{ backgroundColor: hex }} />
+          ))}
         </div>
 
-        <div className="mt-5 flex flex-col gap-1.5 border-t border-white/15 pt-3.5 text-xs">
-          <div className="flex justify-between gap-2">
-            <span className="text-white/60">Lead arena</span>
-            <span className="truncate font-medium text-[#F7F3EC]">
-              {report.projects.topProject}
-            </span>
+        <div className="p-5">
+          <div className="grid grid-cols-2 gap-x-6 gap-y-4">
+            <div>
+              <p className="text-[11px] text-white/60">Tickets</p>
+              <p className="mt-0.5 font-mono text-3xl text-[#F7F3EC] tabular">
+                {report.tickets.totalTickets}
+              </p>
+              {cmp?.hasPreviousData && (
+                <DeltaTag delta={cmp.ticketsDelta} prevYear={cmp.previousYear} />
+              )}
+            </div>
+            <div>
+              <p className="text-[11px] text-white/60">Completed</p>
+              <p className="mt-0.5 font-mono text-3xl text-[#F7F3EC] tabular">
+                {report.tickets.completedCount}
+              </p>
+              {cmp?.hasPreviousData && (
+                <DeltaTag
+                  delta={cmp.completedDelta}
+                  prevYear={cmp.previousYear}
+                />
+              )}
+            </div>
+            <div>
+              <p className="text-[11px] text-white/60">Sprint points</p>
+              <p className="mt-0.5 font-mono text-3xl text-[#F7F3EC] tabular">
+                {report.tickets.totalSprintPoints}
+              </p>
+              {cmp?.hasPreviousData && (
+                <DeltaTag
+                  delta={cmp.sprintPointsDelta}
+                  prevYear={cmp.previousYear}
+                />
+              )}
+            </div>
+            <div>
+              <p className="text-[11px] text-white/60">Grind hours</p>
+              <p className="mt-0.5 font-mono text-3xl text-[#F7F3EC] tabular">
+                {report.attendance?.totalWorkingHours ?? 0}h
+              </p>
+              {cmp?.hasPreviousData && cmp.grindHoursPrev > 0 && (
+                <DeltaTag
+                  delta={cmp.grindHoursDelta}
+                  prevYear={cmp.previousYear}
+                  suffix="h"
+                />
+              )}
+            </div>
           </div>
-          <div className="flex justify-between gap-2">
-            <span className="text-white/60">Closest teammate</span>
-            <span className="truncate font-medium text-[#F7F3EC]">
-              {report.collaborators[0]?.name ||
-                report.comments.topCollaborator ||
-                "Quiet solo streak"}
+
+          <div className="mt-4 flex flex-col gap-1.5 border-t border-white/15 pt-3 text-xs">
+            <div className="flex justify-between gap-2">
+              <span className="text-white/60">Lead arena</span>
+              <span className="truncate font-medium text-[#F7F3EC]">
+                {report.projects.topProject}
+              </span>
+            </div>
+            <div className="flex justify-between gap-2">
+              <span className="text-white/60">Closest teammate</span>
+              <span className="truncate font-medium text-[#F7F3EC]">
+                {report.collaborators[0]?.name ||
+                  report.comments.topCollaborator ||
+                  "Quiet solo streak"}
+              </span>
+            </div>
+            {report.tickets.urgentCompletedCount > 0 && (
+              <div className="flex justify-between gap-2">
+                <span className="text-white/60">Urgent calls</span>
+                <span className="font-mono text-[#EE7A5E] tabular">
+                  {report.tickets.urgentCompletedCount} seen through
+                </span>
+              </div>
+            )}
+          </div>
+
+          <div className="mt-3.5 flex items-center justify-between border-t border-white/10 pt-2.5 font-mono text-[10px] text-white/45">
+            <span>erp.livro.systems</span>
+            <span className="tabular">
+              {report.year - 1} → {report.year}
             </span>
           </div>
         </div>
@@ -1263,7 +1295,7 @@ export function SummarySlide({
             ? "Rendering 1080×1920..."
             : exportState === "saved"
             ? "Saved 9:16 story"
-            : "Save 9:16 story"}
+            : "Save 9:16 Insta Story"}
         </button>
         <button
           type="button"

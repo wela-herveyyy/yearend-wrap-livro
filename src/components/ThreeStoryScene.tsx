@@ -233,6 +233,59 @@ const SILK_FRAGMENT = /* glsl */ `
   }
 `;
 
+// IV · Finale — Abstract Pixelated Mosaic Poster Shader
+const PIXEL_MOSAIC_FRAGMENT = /* glsl */ `
+  precision highp float;
+  varying vec2 vUv;
+  uniform float uTime;
+  uniform vec2 uPointer;
+  uniform vec3 uColorA;
+  uniform vec3 uColorB;
+  uniform vec3 uColorC;
+
+  float hash12(vec2 p) {
+    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+  }
+
+  void main() {
+    vec2 tiles = vec2(26.0, 46.0);
+    vec2 tileId = floor(vUv * tiles);
+    vec2 fTile = fract(vUv * tiles);
+
+    float grout = step(0.09, fTile.x) * step(0.09, fTile.y)
+                * step(fTile.x, 0.91) * step(fTile.y, 0.91);
+
+    vec2 tileUv = ((tileId + 0.5) / tiles - 0.5) * vec2(1.0, 1.65) + uPointer * 0.05;
+    float t = uTime * 0.35;
+
+    float w1 = 0.5 + 0.5 * sin(tileUv.x * 3.4 + sin(tileUv.y * 2.8 + t) * 1.3 - t * 0.7);
+    float w2 = 0.5 + 0.5 * cos(tileUv.y * 4.1 - tileUv.x * 2.2 + t * 0.55);
+    float field = clamp(w1 * 0.58 + w2 * 0.42, 0.0, 1.0);
+
+    float tileHash = hash12(tileId);
+    float mixAmt = clamp(field * 0.72 + tileHash * 0.28, 0.0, 1.0);
+
+    vec3 base = vec3(0.028, 0.024, 0.038);
+    vec3 tileCol = mix(base, uColorA * 0.85, smoothstep(0.15, 0.65, mixAmt));
+    tileCol = mix(tileCol, uColorB * 0.95, smoothstep(0.55, 0.95, mixAmt));
+
+    float sparkle = step(0.84, tileHash) * (0.45 + 0.55 * sin(uTime * 1.9 + tileHash * 24.0));
+    tileCol = mix(tileCol, uColorC, clamp(sparkle * 0.85, 0.0, 0.85));
+
+    float topBevel = step(0.72, fTile.y) * 0.14;
+    float botShade = step(fTile.y, 0.25) * 0.16;
+    tileCol = clamp(tileCol + topBevel - botShade, 0.0, 1.0);
+
+    vec3 mortar = vec3(0.02, 0.018, 0.028);
+    vec3 col = mix(mortar, tileCol, grout);
+
+    float vig = smoothstep(1.38, 0.22, length(vUv - 0.5));
+    col *= 0.54 + 0.48 * vig;
+
+    gl_FragColor = vec4(col, 1.0);
+  }
+`;
+
 const FRESNEL_VERTEX = /* glsl */ `
   varying vec3 vNormalW;
   varying vec3 vViewDir;
@@ -335,13 +388,15 @@ export function ThreeStoryScene({
 
     const era: ArtEra = getArtEra(kind);
     const eraFragment =
-      era === "mosaic"
-        ? MOSAIC_FRAGMENT
-        : era === "paper"
-          ? PAPER_FRAGMENT
-          : era === "pixel"
-            ? PIXEL_FRAGMENT
-            : SILK_FRAGMENT;
+      kind === "summary"
+        ? PIXEL_MOSAIC_FRAGMENT
+        : era === "mosaic"
+          ? MOSAIC_FRAGMENT
+          : era === "paper"
+            ? PAPER_FRAGMENT
+            : era === "pixel"
+              ? PIXEL_FRAGMENT
+              : SILK_FRAGMENT;
 
     const addEraBackdrop = (
       colA: [number, number, number],
