@@ -10,9 +10,7 @@ import { getCachedWrapped, setCachedWrapped } from "@/lib/wrapped-cache";
 
 export async function GET(req: Request) {
   const cookieStore = await cookies();
-  const sid =
-    cookieStore.get(SESSION_COOKIE_NAME)?.value ||
-    cookieStore.get("sid")?.value;
+  const sid = cookieStore.get(SESSION_COOKIE_NAME)?.value;
 
   if (!sid) {
     return NextResponse.json(

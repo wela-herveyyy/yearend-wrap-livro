@@ -1,8 +1,21 @@
+import crypto from "node:crypto";
+
 export const FRAPPE_SITE_URL = (
   process.env.FRAPPE_SITE_URL || "https://erp.livro.systems"
 ).replace(/\/+$/, "");
 
-export const SESSION_COOKIE_NAME = "livro_sid";
+export const FRAPPE_OAUTH_CLIENT_ID =
+  process.env.FRAPPE_OAUTH_CLIENT_ID?.trim() || "7n9k0fmlsp";
+
+export const FRAPPE_OAUTH_REDIRECT_URI =
+  process.env.FRAPPE_OAUTH_REDIRECT_URI?.trim() ||
+  `${FRAPPE_SITE_URL}/erp-link-complete`;
+
+export const FRAPPE_OAUTH_SCOPE =
+  process.env.FRAPPE_OAUTH_SCOPE?.trim() || "all openid";
+
+export const SESSION_COOKIE_NAME = "livro_access_token";
+export const PKCE_COOKIE_NAME = "livro_oauth_pkce";
 
 export class FrappeError extends Error {
   status: number;
@@ -13,35 +26,134 @@ export class FrappeError extends Error {
   }
 }
 
-export function sanitizeSid(raw: string): string | null {
-  let value = raw.trim();
-  if (/^sid=/i.test(value)) {
-    value = value.slice(4);
-  }
-  const semiIndex = value.indexOf(";");
-  if (semiIndex !== -1) {
-    value = value.slice(0, semiIndex);
-  }
-  value = value.trim();
-  if (!value || value.toLowerCase() === "guest") {
-    return null;
-  }
-  return value;
+export function createPkcePair(): {
+  state: string;
+  codeVerifier: string;
+  codeChallenge: string;
+} {
+  const state = crypto.randomBytes(24).toString("base64url");
+  const codeVerifier = crypto.randomBytes(32).toString("base64url");
+  const codeChallenge = crypto
+    .createHash("sha256")
+    .update(codeVerifier)
+    .digest("base64url");
+  return { state, codeVerifier, codeChallenge };
 }
 
-export function frappeCookieHeader(sid: string): Record<string, string> {
+export function buildPkceAuthorizeUrl(
+  state: string,
+  codeChallenge: string
+): string {
+  const params = new URLSearchParams({
+    response_type: "code",
+    client_id: FRAPPE_OAUTH_CLIENT_ID,
+    redirect_uri: FRAPPE_OAUTH_REDIRECT_URI,
+    scope: FRAPPE_OAUTH_SCOPE,
+    state,
+    code_challenge: codeChallenge,
+    code_challenge_method: "S256",
+  });
+
+  return `${FRAPPE_SITE_URL}/api/method/frappe.integrations.oauth2.authorize?${params.toString()}`;
+}
+
+export function parseOAuthCallbackInput(
+  raw: string
+): { code: string; state: string | null } | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+
+  const urlMatch = trimmed.match(/https?:\/\/\S+/i);
+  if (urlMatch) {
+    try {
+      const parsed = new URL(urlMatch[0]);
+      const code = parsed.searchParams.get("code")?.trim() || "";
+      const state = parsed.searchParams.get("state")?.trim() || null;
+      return code ? { code, state } : null;
+    } catch {
+      return null;
+    }
+  }
+
+  if (trimmed.startsWith("?") || trimmed.includes("code=")) {
+    const params = new URLSearchParams(trimmed.replace(/^\?/, ""));
+    const code = params.get("code")?.trim() || "";
+    const state = params.get("state")?.trim() || null;
+    return code ? { code, state } : null;
+  }
+
+  return null;
+}
+
+export async function frappeExchangePkceCode(
+  code: string,
+  codeVerifier: string
+): Promise<{ access_token: string; expires_in: number }> {
+  const body = new URLSearchParams({
+    grant_type: "authorization_code",
+    code,
+    redirect_uri: FRAPPE_OAUTH_REDIRECT_URI,
+    client_id: FRAPPE_OAUTH_CLIENT_ID,
+    code_verifier: codeVerifier,
+  });
+
+  const clientSecret = process.env.FRAPPE_OAUTH_CLIENT_SECRET?.trim();
+  if (clientSecret) {
+    body.set("client_secret", clientSecret);
+  }
+
+  const res = await fetch(
+    `${FRAPPE_SITE_URL}/api/method/frappe.integrations.oauth2.get_token`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        Accept: "application/json",
+      },
+      body: body.toString(),
+      cache: "no-store",
+    }
+  );
+
+  const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+
+  if (!res.ok) {
+    const msg =
+      (typeof data.error_description === "string" && data.error_description) ||
+      (typeof data.message === "string" && data.message) ||
+      "Failed to exchange authorization code. Tap step 1 to get a fresh link.";
+    throw new FrappeError(msg, res.status);
+  }
+
+  if (typeof data.access_token !== "string" || !data.access_token) {
+    throw new FrappeError(
+      "Frappe OAuth token response did not include an access_token.",
+      502
+    );
+  }
+
   return {
-    Cookie: `sid=${encodeURIComponent(sid)}`,
+    access_token: data.access_token,
+    expires_in:
+      typeof data.expires_in === "number" && data.expires_in > 0
+        ? data.expires_in
+        : 3600,
   };
 }
 
-export async function frappeGetLoggedUser(sid: string): Promise<string> {
+export function frappeAuthHeaders(token: string): Record<string, string> {
+  return {
+    Authorization: `Bearer ${token}`,
+  };
+}
+
+export async function frappeGetLoggedUser(token: string): Promise<string> {
   const res = await fetch(
     `${FRAPPE_SITE_URL}/api/method/frappe.auth.get_logged_user`,
     {
       method: "GET",
       headers: {
-        ...frappeCookieHeader(sid),
+        ...frappeAuthHeaders(token),
         Accept: "application/json",
       },
       cache: "no-store",
@@ -59,6 +171,34 @@ export async function frappeGetLoggedUser(sid: string): Promise<string> {
   return data.message;
 }
 
+export async function frappeLogout(token: string): Promise<void> {
+  try {
+    const body = new URLSearchParams({
+      token,
+      client_id: FRAPPE_OAUTH_CLIENT_ID,
+    });
+    const clientSecret = process.env.FRAPPE_OAUTH_CLIENT_SECRET?.trim();
+    if (clientSecret) {
+      body.set("client_secret", clientSecret);
+    }
+
+    await fetch(
+      `${FRAPPE_SITE_URL}/api/method/frappe.integrations.oauth2.revoke_token`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded",
+          Accept: "application/json",
+        },
+        body: body.toString(),
+        cache: "no-store",
+      }
+    );
+  } catch {
+    // Best-effort remote token revocation
+  }
+}
+
 export interface FrappeListOptions {
   fields: string[];
   filters?: unknown[];
@@ -71,7 +211,7 @@ export interface FrappeListOptions {
 export async function frappeGetList<T = Record<string, unknown>>(
   doctype: string,
   opts: FrappeListOptions,
-  sid: string
+  token: string
 ): Promise<T[]> {
   const params = new URLSearchParams();
   params.set("fields", JSON.stringify(opts.fields));
@@ -94,7 +234,7 @@ export async function frappeGetList<T = Record<string, unknown>>(
     {
       method: "GET",
       headers: {
-        ...frappeCookieHeader(sid),
+        ...frappeAuthHeaders(token),
         Accept: "application/json",
       },
       cache: "no-store",

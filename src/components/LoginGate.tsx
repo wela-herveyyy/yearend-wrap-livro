@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { PixelBackdrop } from "@/components/PixelBackdrop";
 import { ThreeStoryScene } from "@/components/ThreeStoryScene";
 
@@ -17,10 +17,49 @@ export function LoginGate({
   onAuthenticated,
   onDemoMode,
 }: LoginGateProps) {
-  const [sid, setSid] = useState("");
-  const [showSid, setShowSid] = useState(false);
+  const [authorizeUrl, setAuthorizeUrl] = useState<string | null>(null);
+  const [refreshingLink, setRefreshingLink] = useState(false);
+  const [callbackUrl, setCallbackUrl] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const res = await fetch("/api/auth/login", { cache: "no-store" });
+        const data = (await res.json()) as { authorizeUrl?: string };
+        if (active && data.authorizeUrl) {
+          setAuthorizeUrl(data.authorizeUrl);
+        }
+      } catch {
+        if (active) {
+          setError("Could not prepare ERPNext sign-in link.");
+        }
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const refreshLink = useCallback(async () => {
+    setRefreshingLink(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/auth/login", { cache: "no-store" });
+      const data = (await res.json()) as { authorizeUrl?: string };
+      if (data.authorizeUrl) {
+        setAuthorizeUrl(data.authorizeUrl);
+      } else {
+        setError("Could not generate a fresh ERPNext sign-in link.");
+      }
+    } catch {
+      setError("Network error generating ERPNext sign-in link.");
+    } finally {
+      setRefreshingLink(false);
+    }
+  }, []);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -30,12 +69,12 @@ export function LoginGate({
       const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sid }),
+        body: JSON.stringify({ callbackUrl }),
       });
       const data = (await res.json()) as { error?: string };
 
       if (!res.ok) {
-        setError(data.error || "Invalid or expired sid cookie.");
+        setError(data.error || "Sign-in could not be verified.");
         return;
       }
 
@@ -112,52 +151,62 @@ export function LoginGate({
                     Sign in via Pocket ID
                   </h2>
                   <p className="mt-0.5 text-xs text-white/60">
-                    Stateless proxy to erp.livro.systems. Nothing is stored in a
-                    database.
+                    Stateless OAuth session. Nothing is stored in a database.
                   </p>
                 </div>
 
                 <a
-                  href="https://erp.livro.systems/login"
+                  href={authorizeUrl || "#"}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="block w-full rounded-lg border border-white/20 bg-white/5 px-3.5 py-2.5 text-center text-xs font-medium text-[#F7F3EC] transition-colors hover:bg-white/10"
+                  aria-disabled={!authorizeUrl}
+                  onClick={(e) => {
+                    if (!authorizeUrl) e.preventDefault();
+                  }}
+                  className={`block w-full rounded-lg border border-white/20 bg-white/5 px-3.5 py-2.5 text-center text-xs font-medium text-[#F7F3EC] transition-colors ${
+                    authorizeUrl
+                      ? "hover:bg-white/10"
+                      : "pointer-events-none opacity-50"
+                  }`}
                 >
-                  1. Open erp.livro.systems (Pocket ID) ↗
+                  {authorizeUrl
+                    ? "1. Sign in to Livro ERP (Pocket ID) ↗"
+                    : "Preparing sign-in link..."}
                 </a>
 
                 <div className="flex flex-col gap-1.5">
                   <div className="flex items-center justify-between">
                     <label
-                      htmlFor="livro-sid"
+                      htmlFor="livro-callback-url"
                       className="text-xs font-medium text-white/85"
                     >
-                      2. Paste your sid cookie
+                      2. Paste the redirected URL
                     </label>
                     <button
                       type="button"
-                      onClick={() => setShowSid((v) => !v)}
-                      className="text-xs text-white/60 underline-offset-2 transition-colors hover:text-white hover:underline"
+                      disabled={refreshingLink}
+                      onClick={refreshLink}
+                      className="text-xs text-white/60 underline-offset-2 transition-colors hover:text-white hover:underline disabled:opacity-50"
                     >
-                      {showSid ? "Hide" : "Show"}
+                      {refreshingLink ? "Refreshing..." : "New link"}
                     </button>
                   </div>
                   <input
-                    id="livro-sid"
-                    name="sid"
-                    type={showSid ? "text" : "password"}
+                    id="livro-callback-url"
+                    name="callbackUrl"
+                    type="url"
                     autoComplete="off"
                     spellCheck={false}
                     enterKeyHint="done"
                     required
-                    value={sid}
-                    onChange={(e) => setSid(e.target.value)}
-                    placeholder="c7849f397b61d9b9c05b..."
+                    value={callbackUrl}
+                    onChange={(e) => setCallbackUrl(e.target.value)}
+                    placeholder="https://erp.livro.systems/erp-link-complete?code=..."
                     className="w-full rounded-lg border border-white/15 bg-black/45 px-3.5 py-2.5 font-mono text-xs text-[#F7F3EC] placeholder:text-white/35 focus:border-[#EE7A5E] focus:outline-none"
                   />
                   <p className="text-[11px] leading-relaxed text-white/55">
-                    On erp.livro.systems: site info icon → Cookies → sid → copy
-                    Content.
+                    After Pocket ID sign-in, copy the full URL from your
+                    browser&apos;s address bar and paste it here.
                   </p>
                 </div>
 
@@ -172,10 +221,10 @@ export function LoginGate({
 
                 <button
                   type="submit"
-                  disabled={loading}
+                  disabled={loading || !authorizeUrl}
                   className="mt-1 w-full rounded-lg bg-[#F7F3EC] px-4 py-2.5 text-sm font-medium text-[#08070A] transition-colors hover:bg-white disabled:opacity-60"
                 >
-                  {loading ? "Verifying session..." : `Open ${year} story`}
+                  {loading ? "Verifying sign-in..." : `Open ${year} story`}
                 </button>
               </form>
 
