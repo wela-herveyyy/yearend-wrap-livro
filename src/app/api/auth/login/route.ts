@@ -1,40 +1,27 @@
 import { NextResponse } from "next/server";
 import {
   FrappeError,
-  frappeLogin,
+  frappeGetLoggedUser,
+  sanitizeSid,
   SESSION_COOKIE_NAME,
 } from "@/lib/frappe";
 
 export async function POST(req: Request) {
   try {
-    const body = (await req.json()) as { usr?: string; pwd?: string };
-    const usr = body.usr?.trim();
-    const pwd = body.pwd;
+    const body = (await req.json().catch(() => ({}))) as { sid?: string };
+    const sid = sanitizeSid(typeof body.sid === "string" ? body.sid : "");
 
-    if (!usr || !pwd) {
+    if (!sid) {
       return NextResponse.json(
-        { error: "Email and password are required." },
+        { error: "Paste a valid ERPNext sid cookie." },
         { status: 400 }
       );
     }
 
-    const result = await frappeLogin(usr, pwd);
+    const user = await frappeGetLoggedUser(sid);
 
-    if (result.requiresOtp) {
-      return NextResponse.json({
-        requiresOtp: true,
-        tmp_id: result.tmp_id,
-        prompt: result.prompt,
-      });
-    }
-
-    const response = NextResponse.json({
-      requiresOtp: false,
-      user: result.user,
-      full_name: result.full_name,
-    });
-
-    response.cookies.set(SESSION_COOKIE_NAME, result.sid, {
+    const response = NextResponse.json({ ok: true, user });
+    response.cookies.set(SESSION_COOKIE_NAME, sid, {
       httpOnly: true,
       sameSite: "lax",
       path: "/",
@@ -45,7 +32,13 @@ export async function POST(req: Request) {
     return response;
   } catch (err) {
     if (err instanceof FrappeError) {
-      return NextResponse.json({ error: err.message }, { status: err.status });
+      return NextResponse.json(
+        {
+          error:
+            "Invalid or expired sid cookie. Sign in on erp.livro.systems with Pocket ID and copy a fresh sid.",
+        },
+        { status: 401 }
+      );
     }
     return NextResponse.json(
       { error: "Unable to reach erp.livro.systems." },

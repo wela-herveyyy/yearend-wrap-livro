@@ -10,7 +10,9 @@ import type { WrappedProgressEvent } from "@/lib/wrapped-types";
 
 export async function GET(req: Request) {
   const cookieStore = await cookies();
-  const sid = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+  const sid =
+    cookieStore.get(SESSION_COOKIE_NAME)?.value ||
+    cookieStore.get("sid")?.value;
 
   const url = new URL(req.url);
   const rawYear = Number(url.searchParams.get("year") || new Date().getFullYear());
