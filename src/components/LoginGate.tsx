@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { PixelBackdrop } from "@/components/PixelBackdrop";
 import { ThreeStoryScene } from "@/components/ThreeStoryScene";
 
@@ -18,10 +18,13 @@ export function LoginGate({
   onDemoMode,
 }: LoginGateProps) {
   const [authorizeUrl, setAuthorizeUrl] = useState<string | null>(null);
+  const [step, setStep] = useState<"start" | "paste">("start");
   const [refreshingLink, setRefreshingLink] = useState(false);
   const [callbackUrl, setCallbackUrl] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const submittingRef = useRef(false);
 
   useEffect(() => {
     let active = true;
@@ -46,6 +49,7 @@ export function LoginGate({
   const refreshLink = useCallback(async () => {
     setRefreshingLink(true);
     setError(null);
+    setCallbackUrl("");
     try {
       const res = await fetch("/api/auth/login", { cache: "no-store" });
       const data = (await res.json()) as { authorizeUrl?: string };
@@ -61,29 +65,56 @@ export function LoginGate({
     }
   }, []);
 
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    setLoading(true);
-    try {
-      const res = await fetch("/api/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ callbackUrl }),
-      });
-      const data = (await res.json()) as { error?: string };
+  const submitCallbackUrl = useCallback(
+    async (rawUrl: string) => {
+      const trimmed = rawUrl.trim();
+      if (!trimmed || submittingRef.current) return;
+      submittingRef.current = true;
+      setError(null);
+      setLoading(true);
+      try {
+        const res = await fetch("/api/auth/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ callbackUrl: trimmed }),
+        });
+        const data = (await res.json()) as { error?: string };
 
-      if (!res.ok) {
-        setError(data.error || "Sign-in could not be verified.");
+        if (!res.ok) {
+          setError(data.error || "Sign-in could not be verified.");
+          return;
+        }
+
+        onAuthenticated();
+      } catch {
+        setError("Network error contacting erp.livro.systems.");
+      } finally {
+        submittingRef.current = false;
+        setLoading(false);
+      }
+    },
+    [onAuthenticated]
+  );
+
+  const handlePasteButton = async () => {
+    setError(null);
+    try {
+      const text = (await navigator.clipboard.readText()).trim();
+      if (text) {
+        setCallbackUrl(text);
+        await submitCallbackUrl(text);
         return;
       }
-
-      onAuthenticated();
     } catch {
-      setError("Network error contacting erp.livro.systems.");
-    } finally {
-      setLoading(false);
+      // Mobile Safari or browser denied clipboard read; fall back to manual paste
     }
+    inputRef.current?.focus();
+    setError("Paste the copied URL into the box below.");
+  };
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    await submitCallbackUrl(callbackUrl);
   };
 
   return (
@@ -145,53 +176,86 @@ export function LoginGate({
               className="story-rise rounded-2xl border border-white/15 bg-[#0D0B10]/75 p-5 backdrop-blur-md"
               style={{ animationDelay: "180ms" }}
             >
-              <form onSubmit={handleSubmit} className="flex flex-col gap-3.5">
-                <div className="border-b border-white/10 pb-2.5">
-                  <h2 className="text-sm font-medium text-[#F7F3EC]">
-                    Sign in via Pocket ID
-                  </h2>
-                  <p className="mt-0.5 text-xs text-white/60">
-                    Stateless OAuth session. Nothing is stored in a database.
-                  </p>
-                </div>
-
-                <a
-                  href={authorizeUrl || "#"}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-disabled={!authorizeUrl}
-                  onClick={(e) => {
-                    if (!authorizeUrl) e.preventDefault();
-                  }}
-                  className={`block w-full rounded-lg border border-white/20 bg-white/5 px-3.5 py-2.5 text-center text-xs font-medium text-[#F7F3EC] transition-colors ${
-                    authorizeUrl
-                      ? "hover:bg-white/10"
-                      : "pointer-events-none opacity-50"
-                  }`}
-                >
-                  {authorizeUrl
-                    ? "1. Sign in to Livro ERP (Pocket ID) ↗"
-                    : "Preparing sign-in link..."}
-                </a>
-
-                <div className="flex flex-col gap-1.5">
-                  <div className="flex items-center justify-between">
-                    <label
-                      htmlFor="livro-callback-url"
-                      className="text-xs font-medium text-white/85"
-                    >
-                      2. Paste the redirected URL
-                    </label>
-                    <button
-                      type="button"
-                      disabled={refreshingLink}
-                      onClick={refreshLink}
-                      className="text-xs text-white/60 underline-offset-2 transition-colors hover:text-white hover:underline disabled:opacity-50"
-                    >
-                      {refreshingLink ? "Refreshing..." : "New link"}
-                    </button>
+              {step === "start" ? (
+                <div className="flex flex-col gap-3.5">
+                  <div className="border-b border-white/10 pb-2.5">
+                    <h2 className="text-sm font-medium text-[#F7F3EC]">
+                      Sign in via Pocket ID
+                    </h2>
+                    <p className="mt-0.5 text-xs text-white/60">
+                      Stateless OAuth session. Nothing is stored in a database.
+                    </p>
                   </div>
+
+                  {error && (
+                    <p
+                      role="alert"
+                      className="rounded-lg border border-[#EE7A5E]/40 bg-[#EE7A5E]/15 px-3 py-2 text-xs text-[#FAD2C7]"
+                    >
+                      {error}
+                    </p>
+                  )}
+
+                  <a
+                    href={authorizeUrl || "#"}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-disabled={!authorizeUrl}
+                    onClick={(e) => {
+                      if (!authorizeUrl) {
+                        e.preventDefault();
+                        return;
+                      }
+                      setError(null);
+                      setStep("paste");
+                    }}
+                    className={`block w-full rounded-lg bg-[#F7F3EC] px-4 py-2.5 text-center text-sm font-medium text-[#08070A] transition-colors ${
+                      authorizeUrl
+                        ? "hover:bg-white"
+                        : "pointer-events-none opacity-50"
+                    }`}
+                  >
+                    {authorizeUrl
+                      ? "Sign in with Pocket ID ↗"
+                      : "Preparing sign-in..."}
+                  </a>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setError(null);
+                      setStep("paste");
+                    }}
+                    className="text-center text-xs text-white/60 underline-offset-4 transition-colors hover:text-white/90 hover:underline"
+                  >
+                    Already copied the link? Paste it
+                  </button>
+                </div>
+              ) : (
+                <form onSubmit={handleSubmit} className="flex flex-col gap-3">
+                  <div className="border-b border-white/10 pb-2.5">
+                    <h2 className="text-sm font-medium text-[#F7F3EC]">
+                      Finish Pocket ID sign-in
+                    </h2>
+                    <p className="mt-0.5 text-xs leading-relaxed text-white/65">
+                      Copy the full URL from the address bar after signing in,
+                      then paste it below.
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={handlePasteButton}
+                    className="w-full rounded-lg bg-[#F7F3EC] px-4 py-2.5 text-sm font-medium text-[#08070A] transition-colors hover:bg-white disabled:opacity-60"
+                  >
+                    {loading
+                      ? "Verifying sign-in..."
+                      : `Paste URL & Open ${year} story`}
+                  </button>
+
                   <input
+                    ref={inputRef}
                     id="livro-callback-url"
                     name="callbackUrl"
                     type="url"
@@ -199,34 +263,67 @@ export function LoginGate({
                     spellCheck={false}
                     enterKeyHint="done"
                     required
+                    disabled={loading}
                     value={callbackUrl}
-                    onChange={(e) => setCallbackUrl(e.target.value)}
-                    placeholder="https://erp.livro.systems/erp-link-complete?code=..."
-                    className="w-full rounded-lg border border-white/15 bg-black/45 px-3.5 py-2.5 font-mono text-xs text-[#F7F3EC] placeholder:text-white/35 focus:border-[#EE7A5E] focus:outline-none"
+                    onChange={(e) => {
+                      const nextValue = e.target.value;
+                      setCallbackUrl(nextValue);
+                      if (
+                        nextValue.includes("code=") &&
+                        nextValue.includes("state=") &&
+                        !submittingRef.current
+                      ) {
+                        void submitCallbackUrl(nextValue);
+                      }
+                    }}
+                    placeholder="Or paste https://erp.livro.systems/erp-link-complete?code=..."
+                    className="w-full rounded-lg border border-white/15 bg-black/45 px-3.5 py-2.5 font-mono text-xs text-[#F7F3EC] placeholder:text-white/35 focus:border-[#EE7A5E] focus:outline-none disabled:opacity-60"
                   />
-                  <p className="text-[11px] leading-relaxed text-white/55">
-                    After Pocket ID sign-in, copy the full URL from your
-                    browser&apos;s address bar and paste it here.
-                  </p>
-                </div>
 
-                {error && (
-                  <p
-                    role="alert"
-                    className="rounded-lg border border-[#EE7A5E]/40 bg-[#EE7A5E]/15 px-3 py-2 text-xs text-[#FAD2C7]"
-                  >
-                    {error}
-                  </p>
-                )}
+                  {error && (
+                    <p
+                      role="alert"
+                      className="rounded-lg border border-[#EE7A5E]/40 bg-[#EE7A5E]/15 px-3 py-2 text-xs text-[#FAD2C7]"
+                    >
+                      {error}
+                    </p>
+                  )}
 
-                <button
-                  type="submit"
-                  disabled={loading || !authorizeUrl}
-                  className="mt-1 w-full rounded-lg bg-[#F7F3EC] px-4 py-2.5 text-sm font-medium text-[#08070A] transition-colors hover:bg-white disabled:opacity-60"
-                >
-                  {loading ? "Verifying sign-in..." : `Open ${year} story`}
-                </button>
-              </form>
+                  <div className="flex items-center justify-between pt-0.5 text-xs text-white/60">
+                    <button
+                      type="button"
+                      disabled={loading}
+                      onClick={() => {
+                        setError(null);
+                        setStep("start");
+                      }}
+                      className="transition-colors hover:text-white disabled:opacity-50"
+                    >
+                      ← Back
+                    </button>
+                    <div className="flex items-center gap-3">
+                      {authorizeUrl && (
+                        <a
+                          href={authorizeUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="transition-colors hover:text-white"
+                        >
+                          Open sign-in again ↗
+                        </a>
+                      )}
+                      <button
+                        type="button"
+                        disabled={refreshingLink || loading}
+                        onClick={refreshLink}
+                        className="transition-colors hover:text-white disabled:opacity-50"
+                      >
+                        {refreshingLink ? "Refreshing..." : "New link"}
+                      </button>
+                    </div>
+                  </div>
+                </form>
+              )}
 
               <div className="mt-3.5 border-t border-white/10 pt-3 text-center">
                 <button
